@@ -1,5 +1,6 @@
 import { useState, useContext } from "react";
 import { AppContext } from "../context/AppContext";
+import { apiFetch } from "../api.js";
 import Navbar from "../components/Navbar";
 
 function CrewMembers() {
@@ -15,7 +16,7 @@ function CrewMembers() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   }
 
-  function handleAddCrew(e) {
+  async function handleAddCrew(e) {
     e.preventDefault();
 
     if (!formData.name || !formData.role || !formData.experience) {
@@ -23,20 +24,33 @@ function CrewMembers() {
       return;
     }
 
-    // Add new crew member to the list
-    const newMember = {
-      id: crewMembers.length + 1,
+    const payload = {
       name: formData.name,
       role: formData.role,
-      status: "Available",
-      flights: 0,
       experience: formData.experience,
     };
 
-    setCrewMembers([...crewMembers, newMember]);
-    setFormData({ name: "", role: "", experience: "" });
-    setError("");
-    setShowForm(false);
+    try {
+      const response = await apiFetch("/crew", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const newMember = await response.json();
+      if (!response.ok) {
+        setError(newMember.error || "Unable to add crew member.");
+        return;
+      }
+
+      setCrewMembers([...crewMembers, newMember]);
+      setFormData({ name: "", role: "", experience: "" });
+      setError("");
+      setShowForm(false);
+    } catch (err) {
+      setError("Server error. Try again later.");
+      console.error(err);
+    }
   }
 
   // Filter crew by role

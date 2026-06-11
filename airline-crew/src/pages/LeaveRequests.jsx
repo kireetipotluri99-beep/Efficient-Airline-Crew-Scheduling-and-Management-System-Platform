@@ -1,5 +1,6 @@
 import { useState, useContext } from "react";
 import { AppContext } from "../context/AppContext";
+import { apiFetch } from "../api.js";
 import Navbar from "../components/Navbar";
 
 function LeaveRequests() {
@@ -14,7 +15,7 @@ function LeaveRequests() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   }
 
-  function handleSubmitLeave(e) {
+  async function handleSubmitLeave(e) {
     e.preventDefault();
 
     if (!formData.name || !formData.from || !formData.to || !formData.reason) {
@@ -22,30 +23,59 @@ function LeaveRequests() {
       return;
     }
 
-    // Find role of selected crew member
     const member = crewMembers.find((c) => c.name === formData.name);
 
-    const newRequest = {
-      id: leaveRequests.length + 1,
+    const payload = {
       name: formData.name,
       role: member ? member.role : "Crew",
       from: formData.from,
       to: formData.to,
       reason: formData.reason,
-      status: "Pending",
     };
 
-    setLeaveRequests([...leaveRequests, newRequest]);
-    setFormData({ name: "", from: "", to: "", reason: "" });
-    setError("");
-    setShowForm(false);
+    try {
+      const response = await apiFetch("/leave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const newRequest = await response.json();
+      if (!response.ok) {
+        setError(newRequest.error || "Unable to submit leave request.");
+        return;
+      }
+
+      setLeaveRequests([...leaveRequests, newRequest]);
+      setFormData({ name: "", from: "", to: "", reason: "" });
+      setError("");
+      setShowForm(false);
+    } catch (err) {
+      setError("Server error. Try again later.");
+      console.error(err);
+    }
   }
 
-  // Approve or reject a leave request
-  function updateStatus(id, newStatus) {
-    setLeaveRequests(leaveRequests.map((l) =>
-      l.id === id ? { ...l, status: newStatus } : l
-    ));
+  async function updateStatus(id, newStatus) {
+    try {
+      const response = await apiFetch(`/leave/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      const updatedRequest = await response.json();
+      if (!response.ok) {
+        console.error(updatedRequest.error || "Unable to update status.");
+        return;
+      }
+
+      setLeaveRequests(leaveRequests.map((l) =>
+        l.id === id ? updatedRequest : l
+      ));
+    } catch (err) {
+      console.error(err);
+    }
   }
 
   // Filter by status

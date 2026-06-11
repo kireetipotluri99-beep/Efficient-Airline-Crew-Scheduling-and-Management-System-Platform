@@ -1,6 +1,7 @@
 import { useState, useContext } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { AppContext } from "../context/AppContext";
+import { apiFetch, loginOffline } from "../api.js";
 
 function LoginPage() {
   const { setUser } = useContext(AppContext);
@@ -10,7 +11,7 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
 
     if (!email || !password) {
@@ -26,9 +27,30 @@ function LoginPage() {
       return;
     }
 
-    // Simulate login - set user in context
-    setUser({ name: email.split("@")[0], email: email, role: "Admin" });
-    navigate("/dashboard");
+    try {
+      const response = await apiFetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || "Unable to sign in.");
+        return;
+      }
+
+      setUser(data.user);
+      navigate("/dashboard");
+    } catch (err) {
+      try {
+        const offlineUser = loginOffline(email, password);
+        setUser(offlineUser);
+        navigate("/dashboard");
+      } catch (fallbackError) {
+        setError("Server unavailable. Try again later.");
+      }
+    }
   }
 
   return (

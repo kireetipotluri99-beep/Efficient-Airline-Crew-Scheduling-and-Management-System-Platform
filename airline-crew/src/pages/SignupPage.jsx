@@ -1,6 +1,7 @@
 import { useState, useContext } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { AppContext } from "../context/AppContext";
+import { apiFetch, signupOffline } from "../api.js";
 
 function SignupPage() {
   const { setUser } = useContext(AppContext);
@@ -11,7 +12,7 @@ function SignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function handleSignup(e) {
+  async function handleSignup(e) {
     e.preventDefault();
 
     if (!name || !email || !password) {
@@ -27,8 +28,30 @@ function SignupPage() {
       return;
     }
 
-    setUser({ name: name, email: email, role: "Admin" });
-    navigate("/dashboard");
+    try {
+      const response = await apiFetch("/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || "Unable to sign up.");
+        return;
+      }
+
+      setUser(data.user);
+      navigate("/dashboard");
+    } catch (err) {
+      try {
+        const offlineUser = signupOffline(name, email, password);
+        setUser(offlineUser);
+        navigate("/dashboard");
+      } catch (fallbackError) {
+        setError(fallbackError.message || "Server unavailable. Try again later.");
+      }
+    }
   }
 
   return (

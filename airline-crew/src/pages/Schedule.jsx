@@ -1,5 +1,6 @@
 import { useState, useContext } from "react";
 import { AppContext } from "../context/AppContext";
+import { apiFetch } from "../api.js";
 import Navbar from "../components/Navbar";
 
 function Schedule() {
@@ -13,7 +14,7 @@ function Schedule() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   }
 
-  function handleAddSchedule(e) {
+  async function handleAddSchedule(e) {
     e.preventDefault();
 
     if (!formData.flight || !formData.from || !formData.to || !formData.date || !formData.time || !formData.crew) {
@@ -21,21 +22,36 @@ function Schedule() {
       return;
     }
 
-    const newSchedule = {
-      id: schedules.length + 1,
+    const payload = {
       flight: formData.flight,
       from: formData.from,
       to: formData.to,
       date: formData.date,
       time: formData.time,
       crew: formData.crew,
-      status: "Scheduled",
     };
 
-    setSchedules([...schedules, newSchedule]);
-    setFormData({ flight: "", from: "", to: "", date: "", time: "", crew: "" });
-    setError("");
-    setShowForm(false);
+    try {
+      const response = await apiFetch("/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const newSchedule = await response.json();
+      if (!response.ok) {
+        setError(newSchedule.error || "Unable to add schedule.");
+        return;
+      }
+
+      setSchedules([...schedules, newSchedule]);
+      setFormData({ flight: "", from: "", to: "", date: "", time: "", crew: "" });
+      setError("");
+      setShowForm(false);
+    } catch (err) {
+      setError("Server error. Try again later.");
+      console.error(err);
+    }
   }
 
   // Available crew names for dropdown
